@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/item.dart';
+import '../services/inventory_service.dart';
 import 'scanner_screen.dart';
 
 class ItemLookupScreen extends StatefulWidget {
@@ -15,8 +17,9 @@ class ItemLookupScreen extends StatefulWidget {
 }
 
 class _ItemLookupScreenState extends State<ItemLookupScreen> {
+  final InventoryService _inventoryService = InventoryService();
   bool _isLoading = true;
-  ItemData? _itemData;
+  Item? _itemData;
 
   @override
   void initState() {
@@ -25,28 +28,30 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
   }
 
   Future<void> _loadItemData() async {
-    // Simulate API call or Firebase query
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      // Try to find item by barcode first
+      Item? item = await _inventoryService.getItemByBarcode(widget.scannedCode);
+      
+      // If not found by barcode, try SKU
+      item ??= await _inventoryService.getItemBySku(widget.scannedCode);
 
-    // Mock data - In production, fetch from Firebase/API using widget.scannedCode
-    setState(() {
-      _itemData = ItemData(
-        name: 'Hydraulic Pump A-1500',
-        sku: widget.scannedCode,
-        barcode: widget.scannedCode,
-        category: 'Hydraulic Parts',
-        currentStock: 8,
-        minStock: 10,
-        maxStock: 50,
-        location: 'Warehouse A - Shelf 12',
-        unitPrice: 245.99,
-        supplier: 'Hydraulics Inc.',
-        description:
-            'High-performance hydraulic pump suitable for industrial applications. Features durable construction and reliable operation.',
-        lastRestocked: DateTime.now().subtract(const Duration(days: 15)),
-      );
-      _isLoading = false;
-    });
+      setState(() {
+        _itemData = item;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading item: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   void _copyToClipboard(String text) {
@@ -529,51 +534,3 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
   }
 }
 
-// Data model for item
-class ItemData {
-  final String name;
-  final String sku;
-  final String barcode;
-  final String category;
-  final int currentStock;
-  final int minStock;
-  final int maxStock;
-  final String location;
-  final double unitPrice;
-  final String supplier;
-  final String description;
-  final DateTime lastRestocked;
-
-  ItemData({
-    required this.name,
-    required this.sku,
-    required this.barcode,
-    required this.category,
-    required this.currentStock,
-    required this.minStock,
-    required this.maxStock,
-    required this.location,
-    required this.unitPrice,
-    required this.supplier,
-    required this.description,
-    required this.lastRestocked,
-  });
-
-  // Factory constructor for Firebase/API
-  factory ItemData.fromJson(Map<String, dynamic> json) {
-    return ItemData(
-      name: json['name'] as String,
-      sku: json['sku'] as String,
-      barcode: json['barcode'] as String,
-      category: json['category'] as String,
-      currentStock: json['currentStock'] as int,
-      minStock: json['minStock'] as int,
-      maxStock: json['maxStock'] as int,
-      location: json['location'] as String,
-      unitPrice: (json['unitPrice'] as num).toDouble(),
-      supplier: json['supplier'] as String,
-      description: json['description'] as String,
-      lastRestocked: DateTime.parse(json['lastRestocked'] as String),
-    );
-  }
-}

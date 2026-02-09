@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import '../models/item.dart';
+import '../services/inventory_service.dart';
 import 'login_screen.dart';
 import 'scanner_screen.dart';
+import 'inventory_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.userName = 'User'});
@@ -12,30 +15,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Mock data for low stock alerts - In production, this will come from Firebase Streams
-  final List<LowStockItem> _lowStockItems = [
-    LowStockItem(
-      itemName: 'Hydraulic Pump A-1500',
-      currentStock: 3,
-      minStock: 10,
-      sku: 'HYD-A1500',
-      urgency: StockUrgency.critical,
-    ),
-    LowStockItem(
-      itemName: 'Safety Valve SV-200',
-      currentStock: 8,
-      minStock: 15,
-      sku: 'SAF-SV200',
-      urgency: StockUrgency.low,
-    ),
-    LowStockItem(
-      itemName: 'Bearing Kit BK-750',
-      currentStock: 5,
-      minStock: 20,
-      sku: 'BRG-BK750',
-      urgency: StockUrgency.medium,
-    ),
-  ];
+  final InventoryService _inventoryService = InventoryService();
 
   void _showLogoutConfirmation() {
     showDialog(
@@ -73,16 +53,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigateToInventory() {
-    // TODO: Implement navigation to inventory screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Inventory Report feature coming soon'),
-        duration: Duration(seconds: 2),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const InventoryListScreen(),
       ),
     );
   }
 
-  void _viewLowStockDetails(LowStockItem item) {
+  void _viewLowStockDetails(Item item) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -99,13 +77,13 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Icon(
                   Icons.warning_amber_rounded,
-                  color: item.urgencyColor,
+                  color: _getUrgencyColor(item.urgency),
                   size: 32,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    item.itemName,
+                    item.name,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -115,13 +93,17 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 24),
             _buildDetailRow('SKU', item.sku),
+            _buildDetailRow('Barcode', item.barcode),
+            _buildDetailRow('Category', item.category),
             _buildDetailRow('Current Stock', '${item.currentStock} units'),
             _buildDetailRow('Minimum Required', '${item.minStock} units'),
             _buildDetailRow(
               'Stock Shortage',
               '${item.minStock - item.currentStock} units',
             ),
-            _buildDetailRow('Urgency', item.urgency.label),
+            _buildDetailRow('Location', item.location),
+            _buildDetailRow('Supplier', item.supplier),
+            _buildDetailRow('Urgency', _getUrgencyLabel(item.urgency)),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
@@ -143,6 +125,32 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+  
+  Color _getUrgencyColor(StockUrgency urgency) {
+    switch (urgency) {
+      case StockUrgency.critical:
+        return Colors.red[700]!;
+      case StockUrgency.medium:
+        return Colors.orange[700]!;
+      case StockUrgency.low:
+        return Colors.yellow[700]!;
+      case StockUrgency.none:
+        return Colors.green[700]!;
+    }
+  }
+  
+  String _getUrgencyLabel(StockUrgency urgency) {
+    switch (urgency) {
+      case StockUrgency.critical:
+        return 'Critical';
+      case StockUrgency.medium:
+        return 'Medium';
+      case StockUrgency.low:
+        return 'Low';
+      case StockUrgency.none:
+        return 'Good';
+    }
   }
 
   Widget _buildDetailRow(String label, String value) {
@@ -194,36 +202,59 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          // TODO: Refresh data from Firebase
-          // Capture messenger before async gap
-          final messenger = ScaffoldMessenger.of(context);
-          await Future.delayed(const Duration(seconds: 1));
-          if (!mounted) return;
-          messenger.showSnackBar(
-            const SnackBar(content: Text('Dashboard refreshed')),
+      body: StreamBuilder<List<Item>>(
+        stream: _inventoryService.getLowStockItemsStream(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
+                  const SizedBox(height: 16),
+                  Text('Error loading data: ${snapshot.error}'),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () => setState(() {}),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final lowStockItems = snapshot.data ?? [];
+
+          return RefreshIndicator(
+            onRefresh: () async {
+              setState(() {});
+              await Future.delayed(const Duration(milliseconds: 500));
+            },
+            child: ListView(
+              padding: const EdgeInsets.all(16.0),
+              children: [
+                // Welcome Message
+                _buildWelcomeCard(theme),
+                const SizedBox(height: 20),
+
+                // Low Stock Alerts Section
+                _buildLowStockAlertsSection(theme, lowStockItems),
+                const SizedBox(height: 24),
+
+                // Main Action Buttons
+                _buildMainActionButtons(theme),
+                const SizedBox(height: 24),
+
+                // Quick Stats
+                _buildQuickStats(theme),
+              ],
+            ),
           );
         },
-        child: ListView(
-          padding: const EdgeInsets.all(16.0),
-          children: [
-            // Welcome Message
-            _buildWelcomeCard(theme),
-            const SizedBox(height: 20),
-
-            // Low Stock Alerts Section
-            _buildLowStockAlertsSection(theme),
-            const SizedBox(height: 24),
-
-            // Main Action Buttons
-            _buildMainActionButtons(theme),
-            const SizedBox(height: 24),
-
-            // Quick Stats (Optional)
-            _buildQuickStats(theme),
-          ],
-        ),
       ),
     );
   }
@@ -305,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildLowStockAlertsSection(ThemeData theme) {
+  Widget _buildLowStockAlertsSection(ThemeData theme, List<Item> lowStockItems) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -329,7 +360,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            if (_lowStockItems.isNotEmpty)
+            if (lowStockItems.isNotEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -341,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   border: Border.all(color: Colors.red[200]!),
                 ),
                 child: Text(
-                  '${_lowStockItems.length}',
+                  '${lowStockItems.length}',
                   style: TextStyle(
                     color: Colors.red[700],
                     fontWeight: FontWeight.bold,
@@ -353,19 +384,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
         
-        // Firebase Stream will replace this ListView
-        // StreamBuilder<List<LowStockItem>>(
-        //   stream: FirebaseFirestore.instance
-        //       .collection('inventory')
-        //       .where('currentStock', isLessThan: 'minStock')
-        //       .snapshots(),
-        //   builder: (context, snapshot) { ... }
-        // )
-        
-        if (_lowStockItems.isEmpty)
+        if (lowStockItems.isEmpty)
           _buildEmptyAlertsCard(theme)
         else
-          ..._lowStockItems.map((item) => _buildLowStockAlertCard(item, theme)),
+          ...lowStockItems.map((item) => _buildLowStockAlertCard(item, theme)),
       ],
     );
   }
@@ -414,13 +436,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildLowStockAlertCard(LowStockItem item, ThemeData theme) {
+  Widget _buildLowStockAlertCard(Item item, ThemeData theme) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: item.urgencyColor.withValues(alpha: 0.3)),
+        border: Border.all(color: _getUrgencyColor(item.urgency).withValues(alpha: 0.3)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -442,12 +464,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: item.urgencyColor.withValues(alpha: 0.1),
+                  color: _getUrgencyColor(item.urgency).withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     Icons.inventory_2_outlined,
-                    color: item.urgencyColor,
+                    color: _getUrgencyColor(item.urgency),
                     size: 24,
                   ),
                 ),
@@ -459,7 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.itemName,
+                        item.name,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
@@ -481,13 +503,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           Icon(
                             Icons.arrow_downward,
                             size: 14,
-                            color: item.urgencyColor,
+                            color: _getUrgencyColor(item.urgency),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             '${item.currentStock} / ${item.minStock} units',
                             style: TextStyle(
-                              color: item.urgencyColor,
+                              color: _getUrgencyColor(item.urgency),
                               fontWeight: FontWeight.w600,
                               fontSize: 13,
                             ),
@@ -633,61 +655,72 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildQuickStats(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Quick Stats',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _inventoryService.getStatistics(),
+      builder: (context, snapshot) {
+        final stats = snapshot.data ?? {
+          'totalItems': 0,
+          'lowStockCount': 0,
+          'totalValue': 0.0,
+        };
+        
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: _buildStatCard(
-                icon: Icons.inventory_2,
-                label: 'Total Items',
-                value: '1,248',
-                color: Colors.blue,
+            Text(
+              'Quick Stats',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildStatCard(
-                icon: Icons.warning_amber,
-                label: 'Low Stock',
-                value: '${_lowStockItems.length}',
-                color: Colors.orange,
-              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildStatCard(
+                    icon: Icons.inventory_2,
+                    label: 'Total Items',
+                    value: '${stats['totalItems']}',
+                    color: Colors.blue,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildStatCard(
+                    icon: Icons.warning_amber,
+                    label: 'Low Stock',
+                    value: '${stats['lowStockCount']}',
+                    color: Colors.orange,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildStatCard(
+                    icon: Icons.attach_money,
+                    label: 'Total Value',
+                    value: '\$${(stats['totalValue'] as double).toStringAsFixed(0)}',
+                    color: Colors.green,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildStatCard(
+                    icon: Icons.trending_up,
+                    label: 'Status',
+                    value: snapshot.hasData ? 'Live' : 'Loading',
+                    color: Colors.purple,
+                  ),
+                ),
+              ],
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildStatCard(
-                icon: Icons.check_circle_outline,
-                label: 'In Stock',
-                value: '1,184',
-                color: Colors.green,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildStatCard(
-                icon: Icons.local_shipping_outlined,
-                label: 'On Order',
-                value: '61',
-                color: Colors.purple,
-              ),
-            ),
-          ],
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -741,47 +774,3 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// Data Models
-class LowStockItem {
-  final String itemName;
-  final int currentStock;
-  final int minStock;
-  final String sku;
-  final StockUrgency urgency;
-
-  LowStockItem({
-    required this.itemName,
-    required this.currentStock,
-    required this.minStock,
-    required this.sku,
-    required this.urgency,
-  });
-
-  Color get urgencyColor {
-    switch (urgency) {
-      case StockUrgency.critical:
-        return Colors.red[700]!;
-      case StockUrgency.medium:
-        return Colors.orange[700]!;
-      case StockUrgency.low:
-        return Colors.yellow[700]!;
-    }
-  }
-}
-
-enum StockUrgency {
-  critical,
-  medium,
-  low;
-
-  String get label {
-    switch (this) {
-      case StockUrgency.critical:
-        return 'Critical';
-      case StockUrgency.medium:
-        return 'Medium';
-      case StockUrgency.low:
-        return 'Low';
-    }
-  }
-}

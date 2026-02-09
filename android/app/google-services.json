@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "769332407701",
+    "firebase_url": "https://ims-cross-app-default-rtdb.firebaseio.com",
+    "project_id": "ims-cross-app",
+    "storage_bucket": "ims-cross-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:769332407701:android:36b83a2d66a11cfbdc9a9c",
+        "android_client_info": {
+          "package_name": "com.example.ims_mobile_scanner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbBM2f5np9bM9_qOoJ85m36lSTFJVk7uo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
