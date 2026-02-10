@@ -322,7 +322,7 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
             _buildDetailRow(
               icon: Icons.attach_money,
               label: 'Unit Price',
-              value: '\$${_itemData!.unitPrice.toStringAsFixed(2)}',
+              value: 'LKR ${_itemData!.unitPrice.toStringAsFixed(2)}',
             ),
             const Divider(height: 1),
             _buildDetailRow(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/item.dart';
 import '../services/inventory_service.dart';
+import 'add_item_screen.dart';
 
 class InventoryListScreen extends StatefulWidget {
   const InventoryListScreen({super.key});
@@ -24,13 +25,16 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
-            onPressed: () {
-              // TODO: Navigate to add item screen
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Add item feature coming soon'),
+            onPressed: () async {
+              final result = await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const AddItemScreen(),
                 ),
               );
+              // Refresh list if item was added successfully
+              if (result == true && mounted) {
+                setState(() {});
+              }
             },
             tooltip: 'Add Item',
           ),
@@ -243,7 +247,7 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
                   Expanded(
                     child: _buildInfoChip(
                       Icons.attach_money,
-                      '\$${item.unitPrice.toStringAsFixed(2)}',
+                      'LKR ${item.unitPrice.toStringAsFixed(2)}',
                       Colors.green,
                     ),
                   ),
@@ -338,10 +342,10 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
               _buildDetailRow('Current Stock', '${item.currentStock} units'),
               _buildDetailRow('Minimum Stock', '${item.minStock} units'),
               _buildDetailRow('Maximum Stock', '${item.maxStock} units'),
-              _buildDetailRow('Unit Price', '\$${item.unitPrice.toStringAsFixed(2)}'),
+              _buildDetailRow('Unit Price', 'LKR ${item.unitPrice.toStringAsFixed(2)}'),
               _buildDetailRow(
                 'Total Value',
-                '\$${item.totalValue.toStringAsFixed(2)}',
+                'LKR ${item.totalValue.toStringAsFixed(2)}',
               ),
               _buildDetailRow('Location', item.location),
               _buildDetailRow('Supplier', item.supplier),

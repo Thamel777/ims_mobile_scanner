@@ -4,6 +4,7 @@ import '../services/inventory_service.dart';
 import 'login_screen.dart';
 import 'scanner_screen.dart';
 import 'inventory_list_screen.dart';
+import 'add_item_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.userName = 'User'});
@@ -56,6 +57,14 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => const InventoryListScreen(),
+      ),
+    );
+  }
+
+  void _navigateToAddItem() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const AddItemScreen(),
       ),
     );
   }
@@ -559,6 +568,19 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
         
+        // Add New Item Button
+        _buildActionButton(
+          context: context,
+          icon: Icons.add_box,
+          title: 'Add New Item',
+          subtitle: 'Manually add items to inventory',
+          gradient: LinearGradient(
+            colors: [Colors.green[600]!, Colors.green[400]!],
+          ),
+          onTap: _navigateToAddItem,
+        ),
+        const SizedBox(height: 12),
+        
         // View Inventory Report Button
         _buildActionButton(
           context: context,
@@ -703,7 +725,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _buildStatCard(
                     icon: Icons.attach_money,
                     label: 'Total Value',
-                    value: '\$${(stats['totalValue'] as double).toStringAsFixed(0)}',
+                    value: 'LKR ${(stats['totalValue'] as double).toStringAsFixed(0)}',
                     color: Colors.green,
                   ),
                 ),
