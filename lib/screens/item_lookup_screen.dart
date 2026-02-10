@@ -3,14 +3,12 @@ import 'package:flutter/services.dart';
 import '../models/item.dart';
 import '../services/inventory_service.dart';
 import 'scanner_screen.dart';
+import 'edit_item_screen.dart';
 
 class ItemLookupScreen extends StatefulWidget {
   final String scannedCode;
 
-  const ItemLookupScreen({
-    super.key,
-    required this.scannedCode,
-  });
+  const ItemLookupScreen({super.key, required this.scannedCode});
 
   @override
   State<ItemLookupScreen> createState() => _ItemLookupScreenState();
@@ -31,7 +29,7 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
     try {
       // Try to find item by barcode first
       Item? item = await _inventoryService.getItemByBarcode(widget.scannedCode);
-      
+
       // If not found by barcode, try SKU
       item ??= await _inventoryService.getItemBySku(widget.scannedCode);
 
@@ -74,9 +72,7 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
 
   void _scanAgain() {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (context) => const ScannerScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const ScannerScreen()),
     );
   }
 
@@ -108,9 +104,9 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
           const SizedBox(height: 24),
           Text(
             'Loading item details...',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Colors.grey[600],
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: Colors.grey[600]),
           ),
           const SizedBox(height: 12),
           Text(
@@ -252,8 +248,7 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
                     ),
                     Icon(
                       isLowStock ? Icons.warning_amber : Icons.check_circle,
-                      color:
-                          isLowStock ? Colors.red[700] : Colors.green[700],
+                      color: isLowStock ? Colors.red[700] : Colors.green[700],
                       size: 48,
                     ),
                   ],
@@ -276,17 +271,11 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
                   children: [
                     Text(
                       'Min: ${_itemData!.minStock}',
-                      style: TextStyle(
-                        color: Colors.grey[600],
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
                     ),
                     Text(
                       'Max: ${_itemData!.maxStock}',
-                      style: TextStyle(
-                        color: Colors.grey[600],
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
                     ),
                   ],
                 ),
@@ -377,16 +366,19 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    // TODO: Navigate to update stock screen
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Update stock feature coming soon'),
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => EditItemScreen(item: _itemData!),
                       ),
                     );
+                    // Refresh if item was updated
+                    if (result == true && mounted) {
+                      _loadItemData();
+                    }
                   },
                   icon: const Icon(Icons.edit),
-                  label: const Text('Update Stock'),
+                  label: const Text('Edit Item'),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     backgroundColor: theme.primaryColor,
@@ -408,25 +400,18 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.search_off,
-              color: Colors.grey[400],
-              size: 80,
-            ),
+            Icon(Icons.search_off, color: Colors.grey[400], size: 80),
             const SizedBox(height: 24),
             Text(
               'Item Not Found',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Text(
               'The scanned code "${widget.scannedCode}" was not found in the inventory.',
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 14,
-              ),
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
@@ -452,10 +437,7 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.bold,
-      ),
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
     );
   }
 
@@ -490,10 +472,7 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
                 children: [
                   Text(
                     label,
-                    style: TextStyle(
-                      color: Colors.grey[600],
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -507,11 +486,7 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
               ),
             ),
             if (onTap != null)
-              Icon(
-                Icons.content_copy,
-                size: 16,
-                color: Colors.grey[400],
-              ),
+              Icon(Icons.content_copy, size: 16, color: Colors.grey[400]),
           ],
         ),
       ),
@@ -533,4 +508,3 @@ class _ItemLookupScreenState extends State<ItemLookupScreen> {
     }
   }
 }
-

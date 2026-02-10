@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/item.dart';
 import '../services/inventory_service.dart';
 import 'add_item_screen.dart';
+import 'edit_item_screen.dart';
 
 class InventoryListScreen extends StatefulWidget {
   const InventoryListScreen({super.key});
@@ -27,9 +28,7 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
             icon: const Icon(Icons.add),
             onPressed: () async {
               final result = await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const AddItemScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const AddItemScreen()),
               );
               // Refresh list if item was added successfully
               if (result == true && mounted) {
@@ -66,10 +65,7 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: theme.primaryColor,
-                    width: 2,
-                  ),
+                  borderSide: BorderSide(color: theme.primaryColor, width: 2),
                 ),
               ),
             ),
@@ -89,8 +85,11 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.error_outline,
-                            size: 48, color: Colors.red[300]),
+                        Icon(
+                          Icons.error_outline,
+                          size: 48,
+                          color: Colors.red[300],
+                        ),
                         const SizedBox(height: 16),
                         Text('Error: ${snapshot.error}'),
                         const SizedBox(height: 16),
@@ -120,8 +119,11 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.inventory_2_outlined,
-                            size: 64, color: Colors.grey[400]),
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          size: 64,
+                          color: Colors.grey[400],
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           _searchQuery.isEmpty
@@ -288,10 +290,7 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
         Expanded(
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey[700],
-            ),
+            style: TextStyle(fontSize: 12, color: Colors.grey[700]),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -332,8 +331,8 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
               Text(
                 item.name,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 24),
               _buildDetailRow('SKU', item.sku),
@@ -342,7 +341,10 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
               _buildDetailRow('Current Stock', '${item.currentStock} units'),
               _buildDetailRow('Minimum Stock', '${item.minStock} units'),
               _buildDetailRow('Maximum Stock', '${item.maxStock} units'),
-              _buildDetailRow('Unit Price', 'LKR ${item.unitPrice.toStringAsFixed(2)}'),
+              _buildDetailRow(
+                'Unit Price',
+                'LKR ${item.unitPrice.toStringAsFixed(2)}',
+              ),
               _buildDetailRow(
                 'Total Value',
                 'LKR ${item.totalValue.toStringAsFixed(2)}',
@@ -366,9 +368,17 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
+                      onPressed: () async {
                         Navigator.pop(context);
-                        // TODO: Navigate to edit screen
+                        final result = await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => EditItemScreen(item: item),
+                          ),
+                        );
+                        // Refresh list if item was updated
+                        if (result == true && mounted) {
+                          setState(() {});
+                        }
                       },
                       icon: const Icon(Icons.edit),
                       label: const Text('Edit'),
@@ -401,21 +411,12 @@ class _InventoryListScreenState extends State<InventoryListScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 14,
-            ),
-          ),
+          Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 14)),
           const SizedBox(width: 16),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               textAlign: TextAlign.right,
             ),
           ),

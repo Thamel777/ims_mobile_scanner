@@ -6,26 +6,22 @@ class InventoryService {
 
   /// Get a stream of all inventory items
   Stream<List<Item>> getInventoryStream() {
-    return _database
-        .child('inventory')
-        .limitToFirst(500)
-        .onValue
-        .map((event) {
+    return _database.child('inventory').limitToFirst(500).onValue.map((event) {
       final List<Item> items = [];
-      
+
       if (event.snapshot.value != null) {
         final data = event.snapshot.value as Map<dynamic, dynamic>;
-        
+
         data.forEach((key, value) {
           if (value is Map) {
             items.add(Item.fromMap(key as String, value));
           }
         });
-        
+
         // Sort by name
         items.sort((a, b) => a.name.compareTo(b.name));
       }
-      
+
       return items;
     });
   }
@@ -33,11 +29,11 @@ class InventoryService {
   /// Get a single inventory item by ID
   Future<Item?> getItem(String id) async {
     final snapshot = await _database.child('inventory/$id').get();
-    
+
     if (snapshot.exists && snapshot.value != null) {
       return Item.fromMap(id, snapshot.value as Map<dynamic, dynamic>);
     }
-    
+
     return null;
   }
 
@@ -51,13 +47,16 @@ class InventoryService {
           .equalTo(barcode)
           .limitToFirst(1)
           .get();
-      
+
       if (snapshot.exists && snapshot.value != null) {
         final data = snapshot.value as Map<dynamic, dynamic>;
         final entry = data.entries.first;
-        return Item.fromMap(entry.key as String, entry.value as Map<dynamic, dynamic>);
+        return Item.fromMap(
+          entry.key as String,
+          entry.value as Map<dynamic, dynamic>,
+        );
       }
-      
+
       return null;
     } catch (e) {
       // Fallback: If index not defined, fetch all and search manually
@@ -72,10 +71,10 @@ class InventoryService {
         .child('inventory')
         .limitToFirst(1000)
         .get();
-    
+
     if (snapshot.exists && snapshot.value != null) {
       final data = snapshot.value as Map<dynamic, dynamic>;
-      
+
       for (var entry in data.entries) {
         if (entry.value is Map) {
           final itemData = entry.value as Map<dynamic, dynamic>;
@@ -85,7 +84,7 @@ class InventoryService {
         }
       }
     }
-    
+
     return null;
   }
 
@@ -98,13 +97,16 @@ class InventoryService {
           .equalTo(sku)
           .limitToFirst(1)
           .get();
-      
+
       if (snapshot.exists && snapshot.value != null) {
         final data = snapshot.value as Map<dynamic, dynamic>;
         final entry = data.entries.first;
-        return Item.fromMap(entry.key as String, entry.value as Map<dynamic, dynamic>);
+        return Item.fromMap(
+          entry.key as String,
+          entry.value as Map<dynamic, dynamic>,
+        );
       }
-      
+
       return null;
     } catch (e) {
       // Fallback: If index not defined, fetch all and search manually
@@ -119,10 +121,10 @@ class InventoryService {
         .child('inventory')
         .limitToFirst(1000)
         .get();
-    
+
     if (snapshot.exists && snapshot.value != null) {
       final data = snapshot.value as Map<dynamic, dynamic>;
-      
+
       for (var entry in data.entries) {
         if (entry.value is Map) {
           final itemData = entry.value as Map<dynamic, dynamic>;
@@ -132,7 +134,7 @@ class InventoryService {
         }
       }
     }
-    
+
     return null;
   }
 
@@ -160,7 +162,19 @@ class InventoryService {
 
   /// Update an existing item
   Future<void> updateItem(String itemId, Item item) async {
-    await _database.child('inventory/$itemId').update(item.toMap());
+    try {
+      print('📝 Updating item at path: inventory/$itemId');
+      print('📦 Data to save: ${item.toMap()}');
+
+      final ref = _database.child('inventory/$itemId');
+      await ref.set(item.toMap());
+
+      print('✅ Firebase update completed successfully');
+    } catch (e, stackTrace) {
+      print('❌ Error updating item in Firebase: $e');
+      print('Stack trace: $stackTrace');
+      rethrow;
+    }
   }
 
   /// Delete an item
@@ -171,18 +185,14 @@ class InventoryService {
   /// Get inventory statistics
   Future<Map<String, dynamic>> getStatistics() async {
     final snapshot = await _database.child('inventory').get();
-    
+
     if (!snapshot.exists || snapshot.value == null) {
-      return {
-        'totalItems': 0,
-        'lowStockCount': 0,
-        'totalValue': 0.0,
-      };
+      return {'totalItems': 0, 'lowStockCount': 0, 'totalValue': 0.0};
     }
 
     final data = snapshot.value as Map<dynamic, dynamic>;
     final items = <Item>[];
-    
+
     data.forEach((key, value) {
       if (value is Map) {
         items.add(Item.fromMap(key as String, value));
