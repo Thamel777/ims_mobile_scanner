@@ -11,14 +11,25 @@ class ScannerScreen extends StatefulWidget {
 
 class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserver {
   final MobileScannerController _controller = MobileScannerController(
-    detectionSpeed: DetectionSpeed.noDuplicates,
+    detectionSpeed: DetectionSpeed.normal,
     facing: CameraFacing.back,
     torchEnabled: false,
+    formats: const [
+      BarcodeFormat.qrCode,
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.code128,
+      BarcodeFormat.code39,
+      BarcodeFormat.code93,
+      BarcodeFormat.itf,
+      BarcodeFormat.codabar,
+    ],
   );
 
   bool _isProcessing = false;
   bool _isTorchOn = false;
   bool _isCameraActive = true;
+  String? _lastScannedCode;
 
   @override
   void initState() {
@@ -64,6 +75,79 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
     });
   }
 
+  void _restartScanner() {
+    setState(() {
+      _isProcessing = false;
+      _lastScannedCode = null;
+    });
+    _controller.start();
+  }
+
+  void _showManualEntryDialog() {
+    final TextEditingController codeController = TextEditingController();
+    
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Enter Barcode'),
+          content: TextField(
+            controller: codeController,
+            autofocus: true,
+            keyboardType: TextInputType.text,
+            decoration: const InputDecoration(
+              labelText: 'Barcode/QR Code',
+              hintText: 'Enter code manually',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.qr_code_scanner),
+            ),
+            onSubmitted: (value) {
+              if (value.isNotEmpty) {
+                Navigator.of(context).pop();
+                _processManualCode(value);
+              }
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final code = codeController.text.trim();
+                if (code.isNotEmpty) {
+                  Navigator.of(context).pop();
+                  _processManualCode(code);
+                }
+              },
+              child: const Text('Lookup'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _processManualCode(String code) {
+    setState(() {
+      _isProcessing = true;
+    });
+
+    _controller.stop();
+    _showScanSuccessFeedback(code);
+
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => ItemLookupScreen(scannedCode: code),
+          ),
+        );
+      }
+    });
+  }
+
   void _handleBarcode(BarcodeCapture barcodeCapture) {
     if (_isProcessing) return;
 
@@ -75,8 +159,12 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
 
     if (code == null || code.isEmpty) return;
 
+    // Prevent scanning the same code multiple times
+    if (_lastScannedCode == code) return;
+
     setState(() {
       _isProcessing = true;
+      _lastScannedCode = code;
     });
 
     // Stop the camera to prevent multiple scans
@@ -92,7 +180,15 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
           MaterialPageRoute(
             builder: (context) => ItemLookupScreen(scannedCode: code),
           ),
-        );
+        ).then((_) {
+          // Reset processing state when returning from lookup screen
+          if (mounted) {
+            setState(() {
+              _isProcessing = false;
+              _lastScannedCode = null;
+            });
+          }
+        });
       }
     });
   }
@@ -378,48 +474,131 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
               ),
               const SizedBox(height: 24),
               
-              // Flashlight toggle button
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _isTorchOn
-                      ? Theme.of(context).primaryColor
-                      : Colors.black.withValues(alpha: 0.6),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    width: 2,
-                  ),
-                  boxShadow: _isTorchOn
-                      ? [
-                          BoxShadow(
-                            color: Theme.of(context)
-                                .primaryColor
-                                .withValues(alpha: 0.5),
-                            blurRadius: 20,
-                            spreadRadius: 2,
+              // Control buttons row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  // Manual entry button
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.black.withValues(alpha: 0.6),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.3),
+                            width: 2,
                           ),
-                        ]
-                      : null,
-                ),
-                child: IconButton(
-                  icon: Icon(
-                    _isTorchOn ? Icons.flash_on : Icons.flash_off,
-                    color: Colors.white,
-                    size: 32,
+                        ),
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.keyboard,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                          onPressed: _showManualEntryDialog,
+                          tooltip: 'Enter code manually',
+                          padding: const EdgeInsets.all(12),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Manual',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                  onPressed: _toggleTorch,
-                  tooltip: _isTorchOn ? 'Turn off flash' : 'Turn on flash',
-                  padding: const EdgeInsets.all(16),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _isTorchOn ? 'Flash On' : 'Flash Off',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
+                  
+                  // Flashlight toggle button
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _isTorchOn
+                              ? Theme.of(context).primaryColor
+                              : Colors.black.withValues(alpha: 0.6),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.3),
+                            width: 2,
+                          ),
+                          boxShadow: _isTorchOn
+                              ? [
+                                  BoxShadow(
+                                    color: Theme.of(context)
+                                        .primaryColor
+                                        .withValues(alpha: 0.5),
+                                    blurRadius: 20,
+                                    spreadRadius: 2,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: IconButton(
+                          icon: Icon(
+                            _isTorchOn ? Icons.flash_on : Icons.flash_off,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                          onPressed: _toggleTorch,
+                          tooltip: _isTorchOn ? 'Turn off flash' : 'Turn on flash',
+                          padding: const EdgeInsets.all(16),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _isTorchOn ? 'Flash On' : 'Flash Off',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  
+                  // Restart scanner button
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.black.withValues(alpha: 0.6),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.3),
+                            width: 2,
+                          ),
+                        ),
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.refresh,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                          onPressed: _restartScanner,
+                          tooltip: 'Restart scanner',
+                          padding: const EdgeInsets.all(12),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Restart',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

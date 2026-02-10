@@ -43,17 +43,47 @@ class InventoryService {
 
   /// Search for an item by barcode
   Future<Item?> getItemByBarcode(String barcode) async {
+    try {
+      // Try indexed query first
+      final snapshot = await _database
+          .child('inventory')
+          .orderByChild('barcode')
+          .equalTo(barcode)
+          .limitToFirst(1)
+          .get();
+      
+      if (snapshot.exists && snapshot.value != null) {
+        final data = snapshot.value as Map<dynamic, dynamic>;
+        final entry = data.entries.first;
+        return Item.fromMap(entry.key as String, entry.value as Map<dynamic, dynamic>);
+      }
+      
+      return null;
+    } catch (e) {
+      // Fallback: If index not defined, fetch all and search manually
+      print('Index query failed, using fallback search: $e');
+      return await _getItemByBarcodeManual(barcode);
+    }
+  }
+
+  /// Manual search fallback (when Firebase index is not configured)
+  Future<Item?> _getItemByBarcodeManual(String barcode) async {
     final snapshot = await _database
         .child('inventory')
-        .orderByChild('barcode')
-        .equalTo(barcode)
-        .limitToFirst(1)
+        .limitToFirst(1000)
         .get();
     
     if (snapshot.exists && snapshot.value != null) {
       final data = snapshot.value as Map<dynamic, dynamic>;
-      final entry = data.entries.first;
-      return Item.fromMap(entry.key as String, entry.value as Map<dynamic, dynamic>);
+      
+      for (var entry in data.entries) {
+        if (entry.value is Map) {
+          final itemData = entry.value as Map<dynamic, dynamic>;
+          if (itemData['barcode'] == barcode) {
+            return Item.fromMap(entry.key as String, itemData);
+          }
+        }
+      }
     }
     
     return null;
@@ -61,17 +91,46 @@ class InventoryService {
 
   /// Search for an item by SKU
   Future<Item?> getItemBySku(String sku) async {
+    try {
+      final snapshot = await _database
+          .child('inventory')
+          .orderByChild('sku')
+          .equalTo(sku)
+          .limitToFirst(1)
+          .get();
+      
+      if (snapshot.exists && snapshot.value != null) {
+        final data = snapshot.value as Map<dynamic, dynamic>;
+        final entry = data.entries.first;
+        return Item.fromMap(entry.key as String, entry.value as Map<dynamic, dynamic>);
+      }
+      
+      return null;
+    } catch (e) {
+      // Fallback: If index not defined, fetch all and search manually
+      print('Index query failed for SKU, using fallback search: $e');
+      return await _getItemBySkuManual(sku);
+    }
+  }
+
+  /// Manual SKU search fallback (when Firebase index is not configured)
+  Future<Item?> _getItemBySkuManual(String sku) async {
     final snapshot = await _database
         .child('inventory')
-        .orderByChild('sku')
-        .equalTo(sku)
-        .limitToFirst(1)
+        .limitToFirst(1000)
         .get();
     
     if (snapshot.exists && snapshot.value != null) {
       final data = snapshot.value as Map<dynamic, dynamic>;
-      final entry = data.entries.first;
-      return Item.fromMap(entry.key as String, entry.value as Map<dynamic, dynamic>);
+      
+      for (var entry in data.entries) {
+        if (entry.value is Map) {
+          final itemData = entry.value as Map<dynamic, dynamic>;
+          if (itemData['sku'] == sku) {
+            return Item.fromMap(entry.key as String, itemData);
+          }
+        }
+      }
     }
     
     return null;
